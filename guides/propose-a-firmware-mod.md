@@ -2,8 +2,9 @@
 
 Some features can't be added as an engine: 64-step patterns, button debouncing, new arpeggiator styles, more CPU
 for instruments. They need changes to teenage engineering's OS itself. This page is how such a change goes from an
-idea to something others can apply to their own firmware. **Firmware mods are research only today**: none has
-been run on a device, and the [patch format](#the-patch-format-draft) below is a draft.
+idea to something others can apply to their own firmware. **Firmware mods are mostly research today**: one record,
+the [debounce fix](../firmware-mods/README.md#design-note-button-debouncing), has been proven on hardware; the
+[patch format](#the-patch-format-draft) below is still a draft.
 
 A bad firmware image can leave an OP-Z that only starts in update mode. Every rule below exists to keep that
 recoverable.
@@ -51,9 +52,9 @@ Never send commands to the update-mode serial console ([SAFETY.md](../SAFETY.md)
 
 ## The patch format (draft)
 
-OP-FREE publishes **patches, never firmware images**. A patch is a JSON record that a patcher applies to the user's
-own copy of the OS image. The lab's prototype (`tools/opz_fwpatch.py`, not published yet) uses this shape; the
-values below are placeholders:
+OP-FREE publishes **patches, never firmware images**. A patch is a JSON record that `tools/opz_fwpatch.py` applies
+to the user's own copy of the OS image. Records live in [`firmware-mods/patches/`](../firmware-mods/), one file per
+mod. A record has this shape; the values below are placeholders:
 
 ```json
 {
@@ -82,12 +83,37 @@ values below are placeholders:
 }
 ```
 
-The patcher refuses unless the source file matches **exactly** (size, SHA-256, CRC-32), every edit's expected bytes
-are where the record says, and each file offset maps to the stated device address in the image's block layout. It
-writes the result to a local file and never talks to an OP-Z. A record whose `status` starts with `DRAFT` is
-refused. Packaging the patched OS as an installable update, and the browser builder that does all of this with
-your own file ([how it will work](extract-your-firmware.md#6-how-the-firmware-builder-will-use-your-copy)), are
-not written yet.
+```
+python3 tools/opz_fwpatch.py check os.ldr firmware-mods/patches/a.json [b.json ...]     # checks only, writes nothing
+python3 tools/opz_fwpatch.py apply os.ldr firmware-mods/patches/a.json [b.json ...] [--out-dir D]
+```
+
+`os.ldr` is the OS you read off your OP-Z ([get your firmware](extract-your-firmware.md)). The patcher takes one
+or more records, in order, and refuses to write anything unless:
+
+- the image matches every record's `source` **exactly** (size, SHA-256, CRC-32), so all the records are for the
+  same firmware;
+- each edit's expected bytes are where the record says;
+- each edit lies inside one plain data block of the image, and its file offset maps to the stated device address
+  in the block layout;
+- no byte is changed by two edits, in one record or across records. Every record is checked against the unmodified
+  image, so mods combine the same way in any order.
+
+A record whose `status` starts with `DRAFT` is refused unless you pass `--allow-draft`, which is for a trial on a
+spare unit only. `apply` writes three files to a git-ignored folder (default `dumps/fwpatch-<time>/`):
+
+- `os.ldr`, the patched OS;
+- `os.crc32`, the plain CRC-32 of the whole patched file in decimal, as in TE's update;
+- `fwpatch.json`, a record of what was applied.
+
+`os.ldr` and `os.crc32` are the pair `tools/opz_os_write.py` takes. The patcher never talks to an OP-Z. Still open:
+
+- what the bootloader does when `os.crc32` does not match a changed `os.ldr`. With a matching `os.crc32` it accepts
+  the changed file: the [debounce record](../firmware-mods/README.md#design-note-button-debouncing) boots and runs
+  on one unit [proven] ([Q-48](../research/OPEN_QUESTIONS.md));
+- packaging the patched OS as an update file;
+- the browser builder that does all of this with your own file
+  ([how it will work](extract-your-firmware.md#6-how-the-firmware-builder-will-use-your-copy)).
 
 Keep each patch small and about one thing. The smallest useful one we know of changes two 8-byte numbers (the CPU
 overload line; [CPU headroom](../research/cpu-headroom.md)).
@@ -95,7 +121,8 @@ overload line; [CPU headroom](../research/cpu-headroom.md)).
 ## 5. Pull request
 
 When the research is done, open a pull request with the design note (in `firmware-mods/`), the question's answer in
-[OPEN_QUESTIONS.md](../research/OPEN_QUESTIONS.md), and the patch record marked `DRAFT`. A record leaves draft only
+[OPEN_QUESTIONS.md](../research/OPEN_QUESTIONS.md), and the patch record marked `DRAFT` in
+`firmware-mods/patches/<name>.json`, passing `opz_fwpatch.py check --allow-draft`. A record leaves draft only
 after its hardware check has passed on a spare unit and the revert has been shown to work.
 
 Planned mods and their status: [firmware-mods/](../firmware-mods/README.md).

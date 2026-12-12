@@ -202,14 +202,20 @@ tasks (UI, sequencer, USB, BLE) and other interrupts; at 380,000 only ~73,000. H
 known** (Q-46). A first candidate is **265,000 → 330,000 and 290,000 → 355,000** (+32 % pool, ~221 cycles/sample/voice
 at 19 voices), but only after H-C1 has measured the OS's share and the tasks' idle time on the device.
 
-**Patch record (draft, 2026-10-27):** firmware/patches/overload-line-330k.json,
-applied offline by `tools/opz_fwpatch.py`, which checks the source's size, SHA-256 and CRC-32, maps each file offset
-through the LDR blocks to the stated device address and refuses any mismatch. The two words sit in a plain data block
-(file offset `0xc1054`, no per-block CRC) and nothing else loads their address: `0x80118e0a` sets the base, the
+**Patch record (drafted 2026-10-27, not in the repository yet):** to be written as
+`firmware-mods/patches/overload-line-330k.json` and applied offline by `tools/opz_fwpatch.py` (written 2026-12-10).
+The patcher checks the source's size, SHA-256 and CRC-32, maps each file offset through the LDR blocks to the stated
+device address and refuses any mismatch. The mapping of this edit, 16 bytes at file offset `0xc1054` to
+`0x8110f5fc`, is checked by the patcher's own test against a local 1.2.45 image [proven: computed]. The 1.2.45
+image is 164 blocks: FIRST|IGNORE, plain data, FILL and FINAL only. It has no INIT, CALLBACK or per-block CRC block
+[proven: walked]. The two words sit in a plain data block, and nothing else loads their address: `0x80118e0a` sets the base, the
 three-block test reads it as `[P1 + 8]` at `0x80119bdc` [code]. `opz.crc32` beside the image is simply the decimal
-CRC-32 of `opz.ldr` [proven: recomputed], and the patcher writes a new one. Still open before any install: packaging
-(the `.zfw` is encrypted) and whether the bootloader checks `os.ldr` against a stored CRC (it runs a hardware CRC over
-`/yaffs2/os.ldr`; where the expected value comes from is not read yet, **Q-48**).
+CRC-32 of `opz.ldr` [proven: recomputed], and the patcher writes a new one. A changed `os.ldr` with that new CRC is
+accepted: the debounce record (14 bytes, [firmware-mods](../firmware-mods/README.md#design-note-button-debouncing))
+boots and runs, written with `tools/opz_os_write.py` [proven, 2026-12, **Q-48**], so no update package is needed
+(packaging the encrypted `.zfw` is only for the drive route). Going back to the official 1.2.45 through the drive
+also worked [proven, 2026-12]. Still open before this record is installed: recovery after a deliberately bad image,
+on a spare unit.
 
 ### 3.2 A smaller voice table [code]
 
@@ -260,8 +266,8 @@ worth it for this gain.
   uC/OS-III's idle task (`0x801329f8`) loops: interrupts off, `OSIdleTaskCtr` (`0x81AEEAFC`) + 1, interrupts on,
   then a hook pointer (`0x81AEEAEC`, called when set) [code]. `engines/opz_test_load` reads that counter once per block
   (P2 zone 4), so H-C1's run C turns loops per block into free cycles. No statistics task string was found.
-- **Q-48:** does the bootloader compare its hardware CRC of `/yaffs2/os.ldr` with a stored value (a copy of
-  `opz.crc32`?) and refuse a patched OS? Read the bootloader's boot path before any patched image is installed.
+- **Q-48:** does the bootloader refuse a patched OS? **Not when `os.crc32` matches** [proven, 2026-12]: the debounce
+  record's image boots and runs. What it does with a mismatched CRC, and where it compares, is still open.
 - **Q-47:** can our toolchain emit the Blackfin+ 32 × 32 multiply, and can `bfin-elf-run` be taught it? **Yes,
   offline (2026-10-27)**: see §2.4; only the device test is left.
 
@@ -275,7 +281,7 @@ worth it for this gain.
 | 2. Measure | `opz_test_load` (slot 67, id 60907): stage span, OS work between tracks and voices, own cost, idle loops, calls, block period, kills; decoder `tools/opz_loadtest.py` | `engines/opz_test_load/` | **H-C1 on the device** (user approval per write) |
 | 3. Blackfin+ multiply | encoding from TE's code, opt-in `OPZ_BLACKFIN_PLUS`, a second simulator that runs it, `--blackfin-plus` in the build, cycle and crash tools; A/B: `macro` −29 %, `super` −7.5 %, bit-identical | `sdk/include/opz_engine.h`, toolchain-setup.md | a device test of one engine; then make it the default |
 | 3. L2 | `opz_test_l2` (slot 65, id 60908), decoder table `--table l2`; the cycle driver maps L2 and the sample cache | `engines/opz_test_l2/` | **H-L2 on the device** |
-| 4. Firmware | patch record format, `tools/opz_fwpatch.py`, draft record for the line | `firmware/patches/` | P8 step 1 (spare unit, recovery), packaging, Q-48, a value from H-C1 |
+| 4. Firmware | patch record format, `tools/opz_fwpatch.py` (several records in order, overlaps refused) | `firmware-mods/patches/` | the line's record, P8 step 1 (spare unit, recovery), packaging, Q-48, a value from H-C1 |
 
 **Example** (`opz_cycles.py --quick --layout`, simulator, each engine at its dearest case, so pessimistic): bass
 `macro`, lead `super`, arp `fm2`, chord `table`, kick and snare `kit`, perc `hats`, sample `snap`, every voice sounding:

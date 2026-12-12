@@ -70,7 +70,7 @@ Each workstream is its own branch and session. They touch separate folders so th
 | W2 | **Loader**: pick 8 of 10 (community / original toggle), back up, install over USB MIDI, content-mode bake of presets and slots, restore; demo mode | `OP-FREE/site/src/loader/` | W0 (uses `web/core`) | the full flow runs against the demo OP-Z with the same safety flows as `web/app` |
 | W3 | **SDK, research and guides export**: `tools/opfree_sync.py` with its guard, the public README/CONTRIBUTING, guides (use the site, extract your firmware, firmware explained, submit an engine, propose a firmware mod), issue and PR templates | `OP-FREE/{sdk,sim,tools,third_party,core,engines,research,guides,firmware-mods,.github}`, `tools/opfree_sync.py` | W0 | a fresh clone of `OP-FREE/` builds an engine and runs the simulator with nothing from the lab |
 | W4 | **Publishing**: the public GitHub repository, the GitHub Pages workflow, the first release | GitHub | W0–W3, the user's go-ahead | the site is live at `https://<user>.github.io/op-free/` |
-| W5 | **Firmware mods** (later): the patch format (`tools/opz_fwpatch.py`), the browser builder that patches the user's own firmware file, the first mods | `OP-FREE/firmware-mods/`, `firmware/` | recovery proven on a spare unit (`firmware/README.md`) | the *Coming soon* block becomes a builder |
+| W5 | **Firmware mods** (later): the patch format and its offline patcher (`tools/opz_fwpatch.py`, written 2026-12-10), the browser builder that patches the user's own firmware file, the first mods | `OP-FREE/firmware-mods/`, `firmware/` | recovery proven on a spare unit (`firmware/README.md`) | the *Coming soon* block becomes a builder |
 
 ### Firmware mods on the list (W5)
 

@@ -91,6 +91,16 @@ Changes: the slot map and plug records, through the normal file service, with th
 Never: commands on the update-mode serial console, `debug-crash`, `restart-into-bootloader` from a script, or a
 firmware file that is not TE's.
 
+## A firmware mod: back to the official OS
+
+- **Proven (2026-12):** after running 1.2.45 with the
+  [debounce record](../firmware-mods/README.md#design-note-button-debouncing) (written with
+  `tools/opz_os_write.py`), installing teenage engineering's official 1.2.45 update the normal way, through the
+  OP-Z's drive in update mode, put the stock OS back correctly [proven].
+- **Not tried yet:** the same after a deliberately bad image, one that crashes or hangs at every start. Update mode
+  lives in the bootloader, before the OS is loaded, so it should still be reachable [inferred: the start-up diagram
+  above].
+
 ## Afterwards
 
 - Keep the crash logs and the decoded output with the engine's issue; note the engine version that was installed

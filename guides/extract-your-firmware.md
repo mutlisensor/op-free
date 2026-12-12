@@ -55,6 +55,19 @@ You need Python 3 and pyserial (`python3 -m pip install pyserial`). Then:
 Nothing in these steps writes to the OP-Z [code; on H-U1 the NAND's page-write counter didn't change across the
 reads, proven]. Keep `os.ldr` to yourself: it is teenage engineering's code.
 
+### The bootloader
+
+The bootloader is not a file on the NAND but sits in SPI flash, from `0x10000` in a region erased up to `0x50000`,
+so `opz_os_read.py` can't reach it. `tools/opz_boot_read.py` reads it with the console's SPI-read command `0x17`
+[code]. It can send a ping and 1,024 fixed reads of 256 bytes covering only that region; `frames` lists them and
+any other byte string is refused. Not yet run on hardware.
+
+1. Offline: `python3 tools/opz_boot_read.py frames`, then `python3 tools/opz_boot_read.py read --dry-run`.
+2. Update mode and a pong as in steps 2–3 above (`python3 tools/opz_boot_read.py ping`).
+3. `python3 tools/opz_boot_read.py read`: saves the raw region and `bootloader.ldr` (the boot stream up to its last
+   FINAL block) to `dumps/boot-read-<time>/`. A missing or short reply stops the read and saves nothing: run it again.
+   `python3 tools/opz_boot_read.py check FILE` walks a saved file again offline.
+
 ## 3. Get the official update file (your undo)
 
 teenage engineering offers every OP-Z firmware on its download page:
@@ -106,8 +119,8 @@ Inside the ZIP [proven: listed from the 1.2.45 package]:
 | `firmware/versions.txt`, `*.version` | version strings |
 
 In update mode the OP-Z unpacks the archive onto its internal storage. The only integrity check during install is
-each ZIP entry's CRC: there is no signature [code]. Whether the bootloader also checks `os.ldr` against
-`opz.crc32` at every start is open ([Q-48](../research/OPEN_QUESTIONS.md)).
+each ZIP entry's CRC: there is no signature [code]. A changed `os.ldr` installed with a matching `os.crc32` boots
+[proven]; what the bootloader does when the two don't match is open ([Q-48](../research/OPEN_QUESTIONS.md)).
 
 ## 5. Decrypting the update file (optional, needs your own key)
 
@@ -148,10 +161,12 @@ read off the user's own unit, which needs no key; the website may read it over W
 - [ ] **Reading in the browser** (decided 2026-11-02: yes, over Web Serial): the website's reader, with the same
       five fixed frames as `opz_os_read.py` and the same refusal of any other byte string, written and tested
       against a fake console before it is offered.
-- [ ] **Putting a modified OS back:** whether the OP-Z accepts a changed `os.ldr` (does the bootloader compare it
-      with a stored CRC, [Q-48](../research/OPEN_QUESTIONS.md)), and by which route: an update package (encrypted
-      again, or a plain ZIP) or the console's own file upload [code; untested].
+- [ ] **Putting a modified OS back:** the OP-Z accepts a changed `os.ldr` when `os.crc32` holds its CRC-32
+      [proven, 2026-12: [Q-48](../research/OPEN_QUESTIONS.md)], written with `tools/opz_os_write.py` through the
+      console's own file upload. Still open: an update package (encrypted again, or a plain ZIP) through the drive,
+      which route the builder offers, and what a mismatched CRC does.
 - [ ] **Legal review** of publishing the description, the tools and the console research in the maintainer's
       jurisdiction, and of the wording above.
 - [ ] **Recovery proven**: firmware mods stay unpublished until reinstalling the official file after a deliberately
-      bad image is proven on a spare unit.
+      bad image is proven on a spare unit. Done so far: going back from a working patched OS to the official
+      1.2.45 through the drive [proven, 2026-12; [runbook](../research/crash-recovery.md#a-firmware-mod-back-to-the-official-os)].
