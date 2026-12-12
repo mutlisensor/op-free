@@ -1,0 +1,48 @@
+{
+  "name": "debounce-fix",
+  "status": "PROVEN: reported improvements and recovery possible",
+  "description": "Makes every button-debounce value the OS sends to the keyboard PSoC 40% longer, against keys that double-trigger. Design notes: firmware-mods/README.md#design-note-button-debouncing",
+  "source": {
+    "file": "opz.ldr",
+    "firmware": "1.2.45",
+    "size": 828136,
+    "sha256": "5be99760c8797bdd4797ed20cfb9a92b6588889d3a81109bae5a45646a9bde07",
+    "crc32": 2403806141
+  },
+  "edits": [
+    {
+      "what": "35 -> 49: drum and sample tracks, and bass/lead/chord when release <= 30",
+      "device_address": "0x8010d608",
+      "file_offset": "0x82db0",
+      "expected": "1961",
+      "new": "8961",
+      "evidence": "[code] 16-bit 'R1 = imm7 (X)' (0x6000 | imm<<3 | reg); 0x23 -> 0x31. Loaded before the jump table at 0x8105a2f8 for tracks 0-7: tracks 0-3 call psoc_set_button_debounce (0x80131700) at 0x8010dcb4 with this R1, and tracks 4, 5, 7 keep it in R1 as the value for release <= 30 (see the edit at 0x8010dcde). 49 fits the signed 7-bit immediate (max 63)."
+    },
+    {
+      "what": "30 -> 42: default case, tracks 9-16 (FX1, FX2, tape, master, perform, module, lights, motion)",
+      "device_address": "0x8010d614",
+      "file_offset": "0x82dbc",
+      "expected": "f160",
+      "new": "5161",
+      "evidence": "[code] 'R1 = 0x1e (X)' -> 'R1 = 0x2a (X)'; reached when the active track (engine+0x30) is 8 or more, falls through to the call at 0x8010d61e."
+    },
+    {
+      "what": "50 -> 70: bass, lead, chord when release > 30 (threshold load moved from R1 to R2)",
+      "device_address": "0x8010dcde",
+      "file_offset": "0x83486",
+      "expected": "f160810890611961",
+      "new": "f260820820e14600",
+      "evidence": "[code] 70 does not fit the 16-bit 'R0 = imm7' (max 63), so the four instructions are rewritten in the same 8 bytes: was 'R1 = 30; CC = R1 < R0; R0 = 50; R1 = 35', now 'R2 = 30; CC = R2 < R0; R0 = 70 (32-bit imm16 form, 0xE120 0x0046)'. R0 holds the release byte loaded at 0x8010dcda; the unchanged 'if CC R1 = R0' at 0x8010dce6 then picks 70, else R1 keeps 49 from 0x8010d608 (nothing between the jump at 0x8010d612 and here writes R1). R2 is a scratch register in the Blackfin C ABI and is not read before the call at 0x8010dcf0, which takes only R0 and R1. Comparison is unchanged (signed <, release 0-255 against 30)."
+    },
+    {
+      "what": "30 -> 42: arpeggio track",
+      "device_address": "0x8010dcf6",
+      "file_offset": "0x8349e",
+      "expected": "f160",
+      "new": "5161",
+      "evidence": "[code] 'R1 = 0x1e (X)' -> 'R1 = 0x2a (X)'; jump-table entry for track 6 (arpeggio), followed by the call at 0x8010dd00. The other 'R1 = 0x1e' in this function (0x8010dcde) is the release threshold and is handled by the edit above."
+    }
+  ],
+  "revert": "Reinstall teenage engineering's official 1.2.45 firmware in update mode, through the OP-Z's drive (proven 2026-12 after this patch; research/crash-recovery.md).",
+  "risk": "Low for the OS: four immediate loads in one function, no change in code size, branches or calls; the routine runs on every sequencer tick, so a wrong encoding would show at once as a crash or freeze after boot (none seen). The keyboard firmware takes 0-255 ms without a clamp [code], so all new values apply. A longer hold-off delays each release by 12-20 ms and merges repeats of one key faster than the hold-off; rapid taps were tested with no missed hits [proven]."
+}

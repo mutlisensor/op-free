@@ -257,5 +257,6 @@ The read side of a firmware builder needs no key: a user's own OP-Z hands over i
 above for 1.2.45) before applying anything. A browser version would talk to the update-mode serial port through
 Web Serial with the same frozen frame list as §8; whether that is acceptable next to a console that formats the NAND
 on one wrong byte is a design decision for the OP-FREE side [idea]. The write side (putting a modified OS back) is a
-separate question: `0x11` writes files and `0x23` runs the upgrade, and whether the bootloader then accepts a
-changed `os.ldr` is Q-48.
+separate question: `0x11` writes files and `0x23` runs the upgrade. Writing a changed `os.ldr` and its matching
+`os.crc32` with `0x11` (`tools/opz_os_write.py`) works: the bootloader starts it [proven, 2026-12]. A mismatched CRC
+is still open (Q-48).
